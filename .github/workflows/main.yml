@@ -1,0 +1,79 @@
+name: Deploy Admin Portal
+
+on:
+  push:
+    branches:
+      - develop
+      - staging
+      - main
+
+jobs:
+  Development:
+    name: Deploy to Development
+    if: github.event.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v1
+
+      - name: Set Node.js 16.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 16.x
+
+      - name: Run install
+        uses: borales/actions-yarn@v4
+        with:
+          cmd: install # will run `yarn install` command
+
+      - name: Build development bundle
+        uses: borales/actions-yarn@v4
+        with:
+          cmd: build:dev # will run `yarn build --build development` command
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Deploy static site to S3 bucket
+        run: |
+          aws s3 sync ./dist/ s3://admin.dev.keirusglobal.com --delete
+          aws cloudfront create-invalidation --distribution-id E55SRVAPTRP7U --paths "/*"
+  
+  Staging:
+    name: Deploy to Staging
+    if: github.event.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v1
+
+      - name: Set Node.js 16.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 16.x
+
+      - name: Run install
+        uses: borales/actions-yarn@v4
+        with:
+          cmd: install # will run `yarn install` command
+
+      - name: Build staging bundle
+        uses: borales/actions-yarn@v4
+        with:
+          cmd: build:staging # will run `yarn build --build staging` command
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Deploy static site to S3 bucket
+        run: |
+          aws s3 sync ./dist/ s3://admin.staging.keirusglobal.com --delete
+          aws cloudfront create-invalidation --distribution-id E3QJ6FC7BO1X4G --paths "/*"
